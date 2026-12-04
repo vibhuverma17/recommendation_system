@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="light dark">
 <title>Recommendation and Ranking Systems</title>
-<meta name="description" content="Recommendation and ranking systems end to end, from a data-science perspective: data and splits, baselines, collaborative filtering, matrix factorization, learning to rank, two-tower and sequential models, evaluation, diversity, bias and bandits, with Python code.">
+<meta name="description" content="Recommendation and ranking systems end to end, from a data-science perspective: data and splits, baselines, collaborative filtering, matrix factorization, learning to rank, two-tower and sequential models, evaluation, diversity, bias and bandits.">
 <style>:root{color-scheme:light dark;--font:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--bg:#faf9f5;--card:#ffffff;--surf1:#f5f4ed;--text:#141413;--text2:#5e5d59;--text3:#87867f;--border:#e6e3da;--bstrong:#b5b3aa;--purple-f:#EEEDFE;--purple-s:#534AB7;--purple-t:#3C3489;--purple-st:#534AB7;--teal-f:#E1F5EE;--teal-s:#0F6E56;--teal-t:#085041;--teal-st:#0F6E56;--coral-f:#FAECE7;--coral-s:#993C1D;--coral-t:#712B13;--coral-st:#993C1D;--gray-f:#F1EFE8;--gray-s:#5F5E5A;--gray-t:#444441;--gray-st:#5F5E5A;--blue-f:#E6F1FB;--blue-s:#185FA5;--blue-t:#0C447C;--blue-st:#185FA5;--amber-f:#FAEEDA;--amber-s:#854F0B;--amber-t:#633806;--amber-st:#854F0B;}
 @media (prefers-color-scheme:dark){:root{--bg:#1f1e1d;--card:#2a2927;--surf1:#34332f;--text:#f0eee6;--text2:#b7b5ac;--text3:#8f8d85;--border:#3d3c37;--bstrong:#6e6d65;--purple-f:#3C3489;--purple-s:#AFA9EC;--purple-t:#CECBF6;--purple-st:#AFA9EC;--teal-f:#085041;--teal-s:#5DCAA5;--teal-t:#9FE1CB;--teal-st:#5DCAA5;--coral-f:#712B13;--coral-s:#F0997B;--coral-t:#F5C4B3;--coral-st:#F0997B;--gray-f:#444441;--gray-s:#B4B2A9;--gray-t:#D3D1C7;--gray-st:#B4B2A9;--blue-f:#0C447C;--blue-s:#85B7EB;--blue-t:#B5D4F4;--blue-st:#85B7EB;--amber-f:#633806;--amber-s:#EF9F27;--amber-t:#FAC775;--amber-st:#EF9F27;}}
 text{font-family:var(--font)}
@@ -390,7 +390,7 @@ table.heat td.cell small{display:block;font-weight:400;font-size:11px;color:var(
 <header id="part-one">
 <p class="eyebrow">A data scientist's guide, from the interaction log to a ranked list</p>
 <h1>Recommendation and ranking systems, end to end</h1>
-<p class="lede">A recommender answers one question millions of times a day: of everything we could show this person, what should go first? This page builds the answer the way a data scientist does: start from the interaction log, set up an honest evaluation, beat simple baselines, then add factor models, learning to rank, deep models and the checks that go beyond accuracy. Every part has the maths with real numbers and Python you can run.</p>
+<p class="lede">A recommender answers one question millions of times a day: of everything we could show this person, what should go first? This page builds the answer the way a data scientist does: start from the interaction log, set up an honest evaluation, beat simple baselines, then add factor models, learning to rank, deep models and the checks that go beyond accuracy. Every part has the maths, worked through with real numbers.</p>
 <ul class="key">
 <li><span class="sw gray"></span>Data and inputs</li>
 <li><span class="sw blue"></span>Retrieval and similarity</li>
@@ -439,27 +439,6 @@ table.heat td.cell small{display:block;font-weight:400;font-size:11px;color:var(
 <p>Most recommender bugs are data bugs. Before any model, decide three things: what counts as a positive, which users and items to keep, and how to separate the past you train on from the future you test on.</p>
 <h3>What counts as a positive</h3>
 <p>For ratings data, a common choice is "rated 4 or 5 stars". For a video site it might be "watched more than 50%", for a shop "purchased" or "added to basket". The choice defines what the model learns to predict, so make it match the product goal. Keep the timestamp: almost every later step needs it.</p>
-<div class="code-title">Load the log, keep positives, apply a 5-core filter</div>
-<pre class="code" data-copy><code>import numpy as np
-import pandas as pd
-from scipy.sparse import csr_matrix
-
-<span class="c"># MovieLens-style log: one row per (user, item, rating, timestamp)</span>
-df = pd.read_csv("ratings.csv")
-
-<span class="c"># Implicit feedback: keep 4-5 star ratings as "the user liked it", drop the rest</span>
-df = df[df.rating &gt;= 4][["user_id", "item_id", "timestamp"]]
-
-<span class="c"># 5-core filter: repeat until every user and item has at least 5 interactions</span>
-while True:
-    u_ok = df.user_id.map(df.user_id.value_counts()) &gt;= 5
-    i_ok = df.item_id.map(df.item_id.value_counts()) &gt;= 5
-    if (u_ok &amp; i_ok).all():
-        break
-    df = df[u_ok &amp; i_ok]
-
-print(df.user_id.nunique(), "users", df.item_id.nunique(), "items",
-      f"density {len(df) / (df.user_id.nunique() * df.item_id.nunique()):.4%}")</code></pre>
 <p>The <span class="term" data-tip="g-kcore" tabindex="0">k-core filter</span> is standard in papers, but it removes exactly the sparse users and rare items that are hardest in production. Report how many users and items it dropped, and evaluate the cold ones separately (Part 5) rather than pretending they don't exist.</p>
 <h3>Split by time</h3>
 <p>A random 80/20 split of interactions lets the model train on a user's March activity and be tested on their January activity. It also sees items that became popular after the test events. That is <span class="term" data-tip="g-leakage" tabindex="0">leakage</span>, and it makes every model look better than it will be. Meng, McCreadie, Macdonald and Ounis (2020) showed that switching between random and time-based splits can change which model wins.</p>
@@ -468,27 +447,7 @@ print(df.user_id.nunique(), "users", df.item_id.nunique(), "items",
 <tr><td>Global time cutoff</td><td>Everything before date T trains, the week after T tests</td><td>Closest to deployment: no training row is newer than any test row</td></tr>
 <tr><td>Random per interaction</td><td>Shuffle and cut</td><td>Rarely; only for rating prediction where time truly does not matter</td></tr>
 </tbody></table></div>
-<div class="code-title">Leave-last-out split and the sparse matrix</div>
-<pre class="code" data-copy><code><span class="c"># Leave-last-out, by time: each user's newest interaction is test,</span>
-<span class="c"># the one before it is validation, everything older is training.</span>
-df = df.sort_values(["user_id", "timestamp"])
-df["from_end"] = df.groupby("user_id").cumcount(ascending=False)
-test  = df[df.from_end == 0]
-valid = df[df.from_end == 1]
-train = df[df.from_end &gt;= 2]
-
-<span class="c"># A global time split is stricter (no training row is newer than any test row):</span>
-<span class="c"># cutoff = df.timestamp.quantile(0.9); train = df[df.timestamp &lt; cutoff] ...</span>
-
-<span class="c"># Index users and items from the training set only</span>
-user_ids = pd.Index(train.user_id.unique())
-item_ids = pd.Index(train.item_id.unique())
-rows = user_ids.get_indexer(train.user_id)
-cols = item_ids.get_indexer(train.item_id)
-X = csr_matrix((np.ones(len(train), dtype=np.float32), (rows, cols)),
-               shape=(len(user_ids), len(item_ids)))
-X.data[:] = 1.0<span class="c">            # repeated interactions count once</span></code></pre>
-<p><code class="i">X</code> is a scipy CSR matrix: for 6,000 users and 3,500 items it holds only the ~575,000 ones, not 21 million cells. Row <code class="i">X[u]</code> gives the user's items as <code class="i">X[u].indices</code> in microseconds, which is what every recommend function below relies on.</p>
+<p>Store the training interactions as a sparse matrix, indexing users and items from the training split only. For 6,000 users and 3,500 items it holds about 575,000 entries, not 21 million cells, and reading one user's items is instant.</p>
 <div class="callout warn"><span class="h">Three leaks that look innocent</span><p>Item popularity computed on the full log, including the test period. Features such as "number of views" read from today's database for a training example from last month. And tuning hyperparameters on the test set. Compute everything "as of" the prediction time, and touch the test set once.</p></div>
 <div class="takeaways"><h3>Key takeaways</h3><ul><li>Define a positive to match the product goal, and keep timestamps.</li><li>Split by time: leave-last-out per user, or a global cutoff. Random splits leak the future.</li><li>Store interactions as a sparse CSR matrix indexed from the training data only.</li></ul></div>
 <div class="qa"><h3>Check yourself</h3><details><summary>You compute "item popularity" over the whole dataset and use it as a feature. Your offline recall jumps. Why is this suspicious?</summary><div class="a"><p>Popularity counted over the whole log includes the test period, so items that become popular exactly when test users interact with them get a head start. The model is partly reading the answer. Count popularity only from events before each example's timestamp.</p></div></details><details><summary>Why index users and items from the training split only?</summary><div class="a"><p>An item that first appears in the test period cannot have been learned by a CF model, and giving it a column would hide that fact. Users or items unseen in training are cold-start cases; evaluate them explicitly instead of letting them slip in.</p></div></details></div>
@@ -499,38 +458,10 @@ X.data[:] = 1.0<span class="c">            # repeated interactions count once</s
 <p>In 2019 Ferrari Dacrema, Cremonesi and Jannach tried to reproduce 18 neural recommendation papers from top conferences. Only 7 could be reproduced with reasonable effort, and 6 of those were beaten by simple, well-tuned methods such as item-kNN. The lesson for a data scientist: build the baselines first, tune them as carefully as your new model, and report them on the same split.</p>
 <h3>Popularity</h3>
 <p>Recommend the most-interacted items the user has not seen yet. It is the same list for everyone, yet on many datasets it is surprisingly strong, because popular items are popular for a reason and the test set inherits the same skew.</p>
-<div class="code-title">Top-k selection and the popularity baseline</div>
-<pre class="code" data-copy><code>def top_k(scores, seen, k=10):
-    """Highest-scoring k item indices, never recommending what the user already has."""
-    scores = scores.astype(np.float64).copy()
-    scores[seen] = -np.inf
-    idx = np.argpartition(-scores, k)[:k]<span class="c">        # O(n) partial sort</span>
-    return idx[np.argsort(-scores[idx])]<span class="c">         # order just those k</span>
-
-<span class="c"># Popularity baseline: the same list for everyone, minus what they have seen</span>
-popularity = np.asarray(X.sum(axis=0)).ravel()
-
-def recommend_popular(u, k=10):
-    return top_k(popularity, X[u].indices, k)</code></pre>
 <h3>EASE: a linear model with a closed form</h3>
 <p><span class="term" data-tip="g-ease" tabindex="0">EASE</span> (Steck, 2019) learns an item-item weight matrix B so that a user's row predicts itself, X ≈ X·B, with one rule: an item may not use itself (diag(B) = 0), otherwise B = I would be a perfect, useless answer. With an L2 penalty λ the solution is one matrix inverse:</p>
 <div class="math">P = (XᵀX + λI)⁻¹, &nbsp;&nbsp; B<sub>ij</sub> = −P<sub>ij</sub> / P<sub>jj</sub> for i ≠ j, &nbsp;&nbsp; B<sub>jj</sub> = 0</div>
 <p>Scores for user u are x<sub>u</sub>·B: each item's score adds up learned weights from the items the user has. Unlike cosine similarity, the weights can be negative, so "people who own X rarely want Y" is captured.</p>
-<div class="code-title">EASE in six lines</div>
-<pre class="code" data-copy><code>def fit_ease(X, lam=500.0):
-    """EASE (Steck, 2019): an item-item linear model with a closed-form solution."""
-    G = (X.T @ X).toarray().astype(np.float64)<span class="c">   # item-item Gram matrix</span>
-    G[np.diag_indices_from(G)] += lam
-    P = np.linalg.inv(G)
-    B = -P / np.diag(P)<span class="c">                          # B_ij = -P_ij / P_jj</span>
-    B[np.diag_indices_from(B)] = 0.0<span class="c">             # an item may not predict itself</span>
-    return B
-
-B = fit_ease(X)
-
-def recommend_ease(u, k=10):
-    scores = X[u].toarray().ravel() @ B
-    return top_k(scores, X[u].indices, k)</code></pre>
 <p>Cost: XᵀX is items × items, so EASE suits catalogues up to about 50,000 items on one machine (a 50k × 50k float64 matrix is 20 GB; 20k items is 3.2 GB). λ is the only hyperparameter; values from 100 to 1,000 are typical for implicit data, tuned on validation recall.</p>
 <div class="takeaways"><h3>Key takeaways</h3><ul><li>Always report popularity and a tuned item-based baseline on the same split.</li><li>Many published neural models do not beat tuned simple baselines.</li><li>EASE is one inverse, one hyperparameter, and often state of the art on mid-size catalogues.</li></ul></div>
 <div class="qa"><h3>Check yourself</h3><details><summary>Why must EASE force the diagonal of B to zero?</summary><div class="a"><p>Without the constraint, B = I reproduces X exactly: every item predicts itself with weight 1. That has zero training error and recommends nothing useful, because it only ever scores items the user already has. Zeroing the diagonal forces each item to be explained by the other items.</p></div></details></div>
@@ -544,20 +475,6 @@ def recommend_ease(u, k=10):
 <div class="math">sim(i, j) = |U<sub>i</sub> ∩ U<sub>j</sub>| / √(|U<sub>i</sub>| · |U<sub>j</sub>|)</div>
 <p>Example: 40 users watched <i>Alien</i>, 30 watched <i>Aliens</i>, and 18 watched both. sim = 18 / √(40 × 30) = 18 / 34.6 = 0.52. <i>Toy Story</i> (200 viewers) shares 20 viewers with <i>Alien</i>: 20 / √(40 × 200) = 20 / 89.4 = 0.22. More shared viewers, but a lower score, because the denominator corrects for how popular each item is.</p>
 <p>A user's score for an unseen item is the sum of its similarities to the items they have. If you watched <i>Alien</i> and <i>Toy Story</i>, <i>Aliens</i> scores 0.52 + sim(<i>Toy Story</i>, <i>Aliens</i>).</p>
-<div class="code-title">Item-kNN with scipy: one sparse product</div>
-<pre class="code" data-copy><code>from sklearn.preprocessing import normalize
-
-<span class="c"># Item-item cosine similarity: unit-length item columns, then X^T X</span>
-Xn = normalize(X, norm="l2", axis=0)
-S = (Xn.T @ Xn).tocsr()
-S.setdiag(0)
-S.eliminate_zeros()
-
-<span class="c"># Optional: keep only each item's 50 nearest neighbours (less noise, less memory)</span>
-
-def recommend_itemknn(u, k=10):
-    scores = (X[u] @ S).toarray().ravel()<span class="c">   # sum of similarities to the user's items</span>
-    return top_k(scores, X[u].indices, k)</code></pre>
 <p>Useful tweaks, each tuned on validation: keep only the top-k neighbours per item (k = 50–200), add a shrinkage term to the denominator so similarities from few co-occurrences shrink toward 0, and raise the similarity to a power to sharpen it. Jaccard, conditional probability P(j | i) and BM25-weighted variants are common alternatives to cosine.</p>
 <div class="takeaways"><h3>Key takeaways</h3><ul><li>Item-based CF scores an item by its similarity to what the user already has.</li><li>Cosine on co-occurrence normalizes for popularity; shrinkage and top-k pruning reduce noise.</li><li>It is fast, explainable ("because you watched…") and a strong baseline.</li></ul></div>
 <div class="qa"><h3>Check yourself</h3><details><summary>Item A has 1,000 viewers, item B has 2 viewers, and both of B's viewers watched A. What is their cosine similarity, and why might you not trust it?</summary><div class="a"><p>2 / √(1000 × 2) = 2 / 44.7 = 0.045. It is low here, but between two rare items, 2 shared viewers out of 2 each would give 1.0, a perfect score from two data points. That is why practitioners add shrinkage, sim × n / (n + h) with n co-occurrences and h around 10–100, which pulls similarities based on little evidence toward 0.</p></div></details></div>
@@ -583,28 +500,6 @@ def recommend_itemknn(u, k=10):
 <tr><td>Predict again</td><td>3.5 + 0.2508 − 0.0489 + 0.4241</td><td>4.13 (error 0.87)</td></tr>
 </tbody></table></div>
 <p>The error is the signal: the user vector moves toward the item vector and the item vector toward the user vector, each in proportion to the error. Repeated over millions of ratings, users who like the same things drift to the same region.</p>
-<div class="code-title">Biased MF trained by SGD (explicit ratings)</div>
-<pre class="code" data-copy><code>def train_mf(ratings, n_users, n_items, k=32, lr=0.01, reg=0.05, epochs=20, seed=0):
-    """Biased matrix factorization trained by SGD on explicit ratings.
-    ratings: array of (user, item, rating) rows."""
-    rng = np.random.default_rng(seed)
-    P = rng.normal(0, 0.1, (n_users, k))
-    Q = rng.normal(0, 0.1, (n_items, k))
-    bu, bi = np.zeros(n_users), np.zeros(n_items)
-    mu = ratings[:, 2].mean()
-    for epoch in range(epochs):
-        for u, i, r in ratings[rng.permutation(len(ratings))]:
-            u, i = int(u), int(i)
-            e = r - (mu + bu[u] + bi[i] + P[u] @ Q[i])
-            bu[u] += lr * (e - reg * bu[u])
-            bi[i] += lr * (e - reg * bi[i])
-            P[u], Q[i] = (P[u] + lr * (e * Q[i] - reg * P[u]),
-                          Q[i] + lr * (e * P[u] - reg * Q[i]))<span class="c">   # both from the old values</span>
-    return mu, bu, bi, P, Q
-
-def predict(model, u, i):
-    mu, bu, bi, P, Q = model
-    return mu + bu[u] + bi[i] + P[u] @ Q[i]</code></pre>
 <h3>Try it: factorize a small rating matrix</h3>
 <p>Six users rated some of six films (blank = not rated). Train k-dimensional factors by SGD and watch the blanks fill in. Users 1–3 like the sci-fi films, users 4–6 the comedies; see whether the model works that out from the ratings alone.</p>
 <div class="sim" id="mfp" role="group" aria-label="Matrix factorization playground">
@@ -622,61 +517,15 @@ def predict(model, u, i):
 <p>With implicit data there are no low ratings, only counts. Hu, Koren and Volinsky (2008) turned every cell into a binary preference p<sub>ui</sub> (1 if the user interacted, else 0) with a <span class="term" data-tip="g-confidence" tabindex="0">confidence</span> c<sub>ui</sub> = 1 + α·count<sub>ui</sub>. Now <i>all</i> cells are in the loss, empty ones with confidence 1, observed ones with much more (α = 40 in the paper):</p>
 <div class="math">min Σ<sub>all u,i</sub> c<sub>ui</sub> (p<sub>ui</sub> − x<sub>u</sub>·y<sub>i</sub>)² + λ (Σ‖x<sub>u</sub>‖² + Σ‖y<sub>i</sub>‖²)</div>
 <p>Summing over every cell sounds impossible for a million × million matrix, but with item vectors fixed each user has a closed-form solution, x<sub>u</sub> = (YᵀC<sub>u</sub>Y + λI)⁻¹ YᵀC<sub>u</sub>p<sub>u</sub>, and the trick YᵀC<sub>u</sub>Y = YᵀY + Yᵀ(C<sub>u</sub> − I)Y means YᵀY is computed once and each user only touches their own observed items. <span class="term" data-tip="g-als" tabindex="0">Alternating least squares</span> solves all users, then all items, and repeats about 15 times.</p>
-<div class="code-title">One ALS half-step in numpy</div>
-<pre class="code" data-copy><code>def als_step(X, Y, lam, alpha):
-    """One half-step of implicit ALS: solve every user's factors with item factors Y fixed.
-    Uses YtY + Y^T (C_u - I) Y, so each user costs only their own nonzeros."""
-    YtY = Y.T @ Y
-    k = Y.shape[1]
-    out = np.zeros((X.shape[0], k))
-    for u in range(X.shape[0]):
-        idx = X[u].indices
-        c = 1.0 + alpha * X[u].data<span class="c">                # confidence of the observed items</span>
-        Yu = Y[idx]
-        A = YtY + (Yu.T * (c - 1.0)) @ Yu + lam * np.eye(k)
-        b = (Yu.T * c).sum(axis=1)<span class="c">                 # Y^T C_u p_u, with p = 1 on observed items</span>
-        out[u] = np.linalg.solve(A, b)
-    return out
-
-<span class="c"># Alternate: users = als_step(X, items, ...); items = als_step(X.T.tocsr(), users, ...)</span></code></pre>
-<div class="code-title">In practice: the implicit library</div>
-<pre class="code" data-copy><code>import implicit<span class="c">   # pip install implicit</span>
-
-<span class="c"># Hu, Koren &amp; Volinsky (2008): confidence c = 1 + alpha * count, preference p = 1[count &gt; 0]</span>
-model = implicit.als.AlternatingLeastSquares(
-    factors=64, regularization=0.05, alpha=40.0, iterations=15, random_state=0)
-model.fit(X)<span class="c">                                   # user x item CSR matrix (implicit &gt;= 0.5)</span>
-
-ids, scores = model.recommend(u, X[u], N=10, filter_already_liked_items=True)
-
-<span class="c"># Item-to-item "more like this" from the learned item factors</span>
-similar_ids, sims = model.similar_items(item_index, N=10)</code></pre>
 <div class="callout tip"><span class="h">Choosing k, λ and α</span><p>Tune on validation recall@k or NDCG@k, not on training loss. Larger k needs larger λ. α trades off "observed means liked" against "empty means unknown": too high and the model ignores empty cells; too low and it treats them as strong negatives. Search α over roughly 1–100 on a log scale.</p></div>
 <div class="takeaways"><h3>Key takeaways</h3><ul><li>MF predicts with biases plus a dot product of learned user and item vectors.</li><li>Each SGD step moves the user and item vectors toward each other in proportion to the error.</li><li>For implicit data, weighted ALS includes every cell with confidence 1 + α·count and solves each row in closed form.</li></ul></div>
-<div class="qa"><h3>Check yourself</h3><details><summary>In the SGD example, why does the item vector update use the old user vector?</summary><div class="a"><p>Both gradients are taken at the same point, before either vector moves. Updating p first and then using the new p for q would be a slightly different (and order-dependent) algorithm. The code updates both from the old values in one tuple assignment.</p></div></details><details><summary>What do the biases b<sub>u</sub> and b<sub>i</sub> buy you that the dot product could not learn on its own?</summary><div class="a"><p>Much of rating variance is not personal: some users rate everything high, some items are rated high by everyone. Without biases the factors spend capacity on these effects. With them, p<sub>u</sub>·q<sub>i</sub> only has to explain the interaction, the part that differs between users.</p></div></details></div>
+<div class="qa"><h3>Check yourself</h3><details><summary>In the SGD example, why does the item vector update use the old user vector?</summary><div class="a"><p>Both gradients are taken at the same point, before either vector moves. Updating p first and then using the new p for q would be a slightly different (and order-dependent) algorithm.</p></div></details><details><summary>What do the biases b<sub>u</sub> and b<sub>i</sub> buy you that the dot product could not learn on its own?</summary><div class="a"><p>Much of rating variance is not personal: some users rate everything high, some items are rated high by everyone. Without biases the factors spend capacity on these effects. With them, p<sub>u</sub>·q<sub>i</sub> only has to explain the interaction, the part that differs between users.</p></div></details></div>
 </section>
 
 <section class="part" id="p-content" data-part="p-content" data-short="Content and cold start"><header class="part-head"><p class="eyebrow">Part 5</p><h2>Content features, hybrids and cold start</h2></header>
 <div class="goals"><b>In this part</b><ul><li>Content-based recommendation with TF-IDF profiles</li><li>The cold-start problem and how each method copes</li><li>Blending collaborative and content scores</li></ul></div>
-<p><span class="term" data-tip="g-content" tabindex="0">Content-based filtering</span> describes each item by its features (title, description, genre, cast, image or text embeddings) and recommends items that resemble what the user liked. It needs no other users at all.</p>
-<div class="code-title">TF-IDF item vectors and a user profile</div>
-<pre class="code" data-copy><code>from sklearn.feature_extraction.text import TfidfVectorizer
-from sklearn.preprocessing import normalize
-
-<span class="c"># items: DataFrame with one row per item in item_ids order, and a text column</span>
-text = items.title + " " + items.genres.str.replace("|", " ") + " " + items.description
-V = TfidfVectorizer(min_df=2, max_features=50_000, ngram_range=(1, 2)).fit_transform(text)
-V = normalize(V)<span class="c">                               # rows to unit length: dot product = cosine</span>
-
-def recommend_content(u, k=10):
-    liked = X[u].indices
-    profile = normalize(np.asarray(V[liked].mean(axis=0)))<span class="c">   # the user's average item</span>
-    scores = (V @ profile.ravel())
-    return top_k(np.asarray(scores).ravel(), liked, k)
-
-<span class="c"># A brand-new item has a text vector on day one, so it can be recommended</span>
-<span class="c"># before anyone has interacted with it: the cold-start case CF cannot handle.</span></code></pre>
-<p>Text embeddings from a sentence-embedding model (see <a href="https://vibhuverma17.github.io/nn2llms/alexnet-to-llms.html#p-sent">Part 12 of the companion page</a>) usually beat TF-IDF here: "space horror" and "alien thriller" share no words but sit close in embedding space. The code is the same with V replaced by the embedding matrix.</p>
+<p><span class="term" data-tip="g-content" tabindex="0">Content-based filtering</span> describes each item by its features (title, description, genre, cast, image or text embeddings) and recommends items that resemble what the user liked. It needs no other users at all. The simplest version represents each item as a TF-IDF vector of its text, averages the vectors of the items a user liked into a profile, and ranks every other item by cosine similarity to that profile.</p>
+<p>Text embeddings from a sentence-embedding model (see <a href="https://vibhuverma17.github.io/nn2llms/alexnet-to-llms.html#p-sent">Part 12 of the companion page</a>) usually beat TF-IDF here: "space horror" and "alien thriller" share no words but sit close in embedding space. The method is the same, with TF-IDF vectors replaced by embeddings.</p>
 <h3>Cold start, case by case</h3>
 <div class="tablewrap"><table class="plain"><thead><tr><th>Case</th><th>What fails</th><th>What works</th></tr></thead><tbody>
 <tr><td>New item</td><td>CF has no column to learn from</td><td>Content vectors; a two-tower model whose item tower uses features (Part 7); some exploration traffic (Part 14)</td></tr>
@@ -684,18 +533,7 @@ def recommend_content(u, k=10):
 <tr><td>New system</td><td>No log at all</td><td>Editorial and content-based rules, then bandits to collect data</td></tr>
 </tbody></table></div>
 <h3>Hybrids</h3>
-<p>A <span class="term" data-tip="g-hybrid" tabindex="0">hybrid</span> combines both signals. The simplest is a weighted blend, where the CF weight grows with the user's history. Scores from different models live on different scales, so standardize them first:</p>
-<div class="code-title">Blending CF and content scores</div>
-<pre class="code" data-copy><code>def zscore(s):
-    s = s - s.mean()
-    return s / (s.std() + 1e-9)
-
-def recommend_hybrid(u, k=10, w_cf=0.8):
-    cf = X[u].toarray().ravel() @ B<span class="c">                 # EASE scores</span>
-    cb = np.asarray(V @ normalize(np.asarray(V[X[u].indices].mean(axis=0))).ravel()).ravel()
-    n_hist = X[u].nnz
-    w = w_cf * min(1.0, n_hist / 20)<span class="c">                 # trust CF more as history grows</span>
-    return top_k(w * zscore(cf) + (1 - w) * zscore(cb), X[u].indices, k)</code></pre>
+<p>A <span class="term" data-tip="g-hybrid" tabindex="0">hybrid</span> combines both signals. The simplest is a weighted blend, where the CF weight grows with the user's history. Scores from different models live on different scales, so standardize them first (subtract each model's mean score, divide by its standard deviation).</p>
 <p>More principled hybrids put features inside the factor model (LightFM represents a user or item as the sum of its feature embeddings), or feed both scores as features to a ranker (Part 9), which learns the weighting per situation instead of using one fixed formula.</p>
 <div class="takeaways"><h3>Key takeaways</h3><ul><li>Content-based methods recommend by item features, so they work on day one for new items.</li><li>Cold start comes in three kinds (new item, new user, new system), each with its own fix.</li><li>Standardize scores before blending, or let a ranker learn the combination.</li></ul></div>
 <div class="qa"><h3>Check yourself</h3><details><summary>Why does a pure content-based recommender tend to become narrow?</summary><div class="a"><p>It can only recommend items similar to what the user already liked, by the features it sees. It never learns that people who like documentaries about chess often also like a particular thriller, because that link exists only in other users' behaviour. Collaborative signals provide that serendipity.</p></div></details></div>
@@ -724,49 +562,7 @@ def recommend_hybrid(u, k=10, w_cf=0.8):
 <tr><td>After</td><td>new margin 0.204; σ = 0.551</td><td>loss 0.596</td></tr>
 </tbody></table></div>
 <p>The weight g shrinks as the pair becomes correctly ordered, so easy pairs stop contributing. That is also BPR's weakness: once most random negatives are easy, learning slows. Better <span class="term" data-tip="g-negsample" tabindex="0">negative sampling</span> (popular items as negatives, or "hard" negatives that currently score high) keeps the gradient informative.</p>
-<div class="code-title">BPR matrix factorization in PyTorch</div>
-<pre class="code" data-copy><code>import torch
-import torch.nn as nn
-import torch.nn.functional as F
-
-class MF(nn.Module):
-    def __init__(self, n_users, n_items, d=64):
-        super().__init__()
-        self.U = nn.Embedding(n_users, d)
-        self.I = nn.Embedding(n_items, d)
-        nn.init.normal_(self.U.weight, std=0.01)
-        nn.init.normal_(self.I.weight, std=0.01)
-
-    def forward(self, u, i):
-        return (self.U(u) * self.I(i)).sum(-1)
-
-def bpr_epoch(model, opt, pairs, n_items, batch=4096, reg=1e-5):
-    """pairs: LongTensor of observed (user, item) rows."""
-    for b in pairs[torch.randperm(len(pairs))].split(batch):
-        u, i = b[:, 0], b[:, 1]
-        j = torch.randint(0, n_items, i.shape)         # uniform negative: "probably unseen"
-        x_uij = model(u, i) - model(u, j)
-        loss = -F.logsigmoid(x_uij).mean()
-        loss = loss + reg * (model.U(u).pow(2).sum() + model.I(i).pow(2).sum()
-                             + model.I(j).pow(2).sum()) / len(u)
-        opt.zero_grad()
-        loss.backward()
-        opt.step()
-
-model = MF(X.shape[0], X.shape[1])
-opt = torch.optim.Adam(model.parameters(), lr=1e-3)
-pairs = torch.tensor(np.c_[rows, cols], dtype=torch.long)
-for epoch in range(30):
-    bpr_epoch(model, opt, pairs, X.shape[1])</code></pre>
-<p>A uniformly sampled "negative" is occasionally an item the user would like; with large catalogues this is rare enough to ignore. Sampled softmax scores the positive against hundreds of negatives at once; it is the listwise loss used by most modern retrievers and sequence models, and in recent comparisons it often trains better than BPR:</p>
-<div class="code-title">Sampled softmax: one positive against many negatives</div>
-<pre class="code" data-copy><code><span class="c"># Sampled softmax / "listwise" loss: score the positive against many negatives at once.</span>
-def sampled_softmax_loss(model, u, i, n_items, n_neg=200):
-    neg = torch.randint(0, n_items, (len(u), n_neg))
-    pos = model(u, i)[:, None]<span class="c">                              # B x 1</span>
-    negs = (model.U(u)[:, None, :] * model.I(neg)).sum(-1)<span class="c">  # B x n_neg</span>
-    logits = torch.cat([pos, negs], dim=1)
-    return F.cross_entropy(logits, torch.zeros(len(u), dtype=torch.long))<span class="c">   # positive at 0</span></code></pre>
+<p>A uniformly sampled "negative" is occasionally an item the user would like; with large catalogues this is rare enough to ignore. Sampled softmax scores the positive against hundreds of negatives at once; it is the listwise loss used by most modern retrievers and sequence models, and in recent comparisons it often trains better than BPR.</p>
 <div class="takeaways"><h3>Key takeaways</h3><ul><li>Pointwise losses score items alone; pairwise and listwise losses compare them, matching the ranking goal.</li><li>BPR pushes a positive above a sampled negative with weight 1 − σ(margin).</li><li>The choice of negatives matters as much as the loss; softmax over many negatives is the modern default.</li></ul></div>
 <div class="qa"><h3>Check yourself</h3><details><summary>In the BPR update, why does the user vector move along q<sub>i</sub> − q<sub>j</sub>?</summary><div class="a"><p>The margin is p<sub>u</sub>·(q<sub>i</sub> − q<sub>j</sub>), so its gradient with respect to p<sub>u</sub> is q<sub>i</sub> − q<sub>j</sub>. Moving the user toward the positive and away from the negative at the same time is the fastest way to widen the gap.</p></div></details></div>
 </section>
@@ -788,51 +584,9 @@ def sampled_softmax_loss(model, u, i, n_items, n_neg=200):
 <h3>Training with in-batch negatives</h3>
 <p>Take a batch of B (user, item) positive pairs. Every user's positive is every other user's negative, so one B × B matrix of dot products gives B softmax problems for the price of one matrix multiply. This is the same contrastive setup as sentence embeddings (<a href="https://vibhuverma17.github.io/nn2llms/alexnet-to-llms.html#p-sent">companion page, Part 12</a>).</p>
 <p>One bias needs fixing. In-batch negatives are drawn in proportion to popularity, because popular items appear in more positive pairs. The model then learns to push popular items down too hard. The <span class="term" data-tip="g-logq" tabindex="0">logQ correction</span> (Yi et al., 2019, YouTube) subtracts log Q(i), the item's sampling probability, from each logit. A rare item sampled with Q = 0.001 gets −log Q = +6.9 added; a popular one with Q = 0.05 gets +3.0. The 3.9 difference cancels the extra pushing-down the popular item received by appearing as a negative 50 times as often.</p>
-<div class="code-title">A two-tower model with in-batch softmax and logQ correction</div>
-<pre class="code" data-copy><code>class Tower(nn.Module):
-    """Embeds an id plus a few categorical features, then an MLP, then unit length."""
-    def __init__(self, cardinalities, d=64, out=64):
-        super().__init__()
-        self.embs = nn.ModuleList(nn.Embedding(n, d) for n in cardinalities)
-        self.mlp = nn.Sequential(nn.Linear(d * len(cardinalities), 256), nn.ReLU(),
-                                 nn.Linear(256, out))
-
-    def forward(self, feats):<span class="c">                     # feats: B x n_features LongTensor</span>
-        x = torch.cat([e(feats[:, f]) for f, e in enumerate(self.embs)], dim=-1)
-        return F.normalize(self.mlp(x), dim=-1)
-
-user_tower = Tower([n_users, n_countries, n_age_buckets])
-item_tower = Tower([n_items, n_genres, n_years])
-
-def in_batch_loss(user_feats, item_feats, item_ids, log_q, tau=0.05):
-    u = user_tower(user_feats)<span class="c">                    # B x 64</span>
-    v = item_tower(item_feats)<span class="c">                    # B x 64, row b = user b's positive</span>
-    logits = u @ v.T / tau<span class="c">                        # B x B: every other row is a negative</span>
-    <span class="c"># logQ correction (Yi et al., 2019): popular items appear as negatives more often,</span>
-    <span class="c"># so subtract the log of each item's sampling probability</span>
-    logits = logits - log_q[item_ids][None, :]
-    <span class="c"># the same item twice in a batch is not a negative for itself</span>
-    same = item_ids[None, :] == item_ids[:, None]
-    logits = logits.masked_fill(same &amp; ~torch.eye(len(u), dtype=torch.bool), float("-inf"))
-    return F.cross_entropy(logits, torch.arange(len(u)))
-
-<span class="c"># log_q: log of each item's share of training interactions, a FloatTensor over item ids</span></code></pre>
 <p>The temperature τ (0.05 here) sharpens the softmax over cosine similarities that lie in [−1, 1]; values from 0.02 to 0.2 are typical and worth tuning.</p>
 <h3>Retrieval: nearest-neighbour search</h3>
 <p>At serving time the user vector is computed once, and the top items by dot product are found in an index of all item vectors. Exact search is a single matrix multiply and is fine up to a few million items; beyond that, <span class="term" data-tip="g-ann" tabindex="0">approximate nearest-neighbour</span> indexes (HNSW graphs, IVF clustering, product quantization) trade a little recall for orders of magnitude in speed.</p>
-<div class="code-title">Exact and approximate top-k with FAISS</div>
-<pre class="code" data-copy><code>import faiss<span class="c">   # pip install faiss-cpu</span>
-
-with torch.no_grad():
-    item_vecs = item_tower(all_item_feats).numpy().astype("float32")<span class="c">    # n_items x 64</span>
-index = faiss.IndexFlatIP(item_vecs.shape[1])<span class="c">        # exact inner product; vectors are unit length</span>
-index.add(item_vecs)
-
-user_vecs = user_tower(batch_user_feats).detach().numpy().astype("float32")
-scores, candidates = index.search(user_vecs, 500)<span class="c">    # top 500 candidates per user</span>
-
-<span class="c"># For millions of items swap in an approximate index, e.g.</span>
-<span class="c"># faiss.IndexHNSWFlat(64, 32, faiss.METRIC_INNER_PRODUCT), and measure recall@500 against exact.</span></code></pre>
 <div class="takeaways"><h3>Key takeaways</h3><ul><li>A two-tower model is matrix factorization with feature-based encoders, so it handles new items and contexts.</li><li>In-batch softmax gives B × B training signal per batch; logQ correction removes the popularity bias it introduces.</li><li>Dot-product scores let you precompute item vectors and retrieve with (approximate) nearest-neighbour search.</li></ul></div>
 <div class="qa"><h3>Check yourself</h3><details><summary>Why can't a two-tower model use a feature such as "the user has clicked this item's category 5 times today"?</summary><div class="a"><p>That feature depends on both the user and the item, and the towers only see one side each. Anything that crosses user and item has to wait for the ranking stage (Part 9), which scores each candidate pair with full features. That is the main reason systems have two stages.</p></div></details></div>
 </section>
@@ -865,67 +619,14 @@ scores, candidates = index.search(user_vecs, 500)<span class="c">    # top 500 c
 </section>
 
 <section class="part" id="p-rankers" data-part="p-rankers" data-short="Ranking models"><header class="part-head"><p class="eyebrow">Part 9</p><h2>Ranking models: features, LambdaMART and learned crosses</h2></header>
-<div class="goals"><b>In this part</b><ul><li>The features that matter, computed point-in-time</li><li>LambdaMART with LightGBM, and how LambdaRank weights pairs</li><li>Factorization machines, DeepFM and DCN for learned feature crosses</li></ul></div>
+<div class="goals"><b>In this part</b><ul><li>The features that matter, computed point-in-time</li><li>LambdaMART, and how LambdaRank weights pairs</li><li>Factorization machines, DeepFM and DCN for learned feature crosses</li></ul></div>
 <h3>Features</h3>
 <p>For tabular recommendation data, the ranker's quality comes mostly from features, and good features come in three kinds:</p>
 <div class="grid"><div class="concept"><h3><span class="sw gray"></span>User</h3><p>Activity level, tenure, average price paid, device, recency of last visit.</p></div><div class="concept"><h3><span class="sw gray"></span>Item</h3><p>Popularity (all time, last 7 days, trend), age, price, category, content embedding.</p></div><div class="concept"><h3><span class="sw purple"></span>User × item</h3><p>Retrieval scores, the user's share of history in the item's category, days since they last engaged with it, price relative to their usual. Usually the strongest.</p></div></div>
-<div class="code-title">Point-in-time features and labels for one cutoff</div>
-<pre class="code" data-copy><code>def build_ranking_frame(cands, events, cutoff):
-    """cands: (user_id, item_id, retrieval_score) rows produced for time `cutoff`.
-    events: the interaction log. Every feature uses only events before `cutoff`."""
-    past = events[events.timestamp &lt; cutoff]
-    week = past[past.timestamp &gt;= cutoff - 7 * 86400]
-
-    f = cands.copy()
-    f["item_pop_all"] = f.item_id.map(past.item_id.value_counts()).fillna(0)
-    f["item_pop_7d"] = f.item_id.map(week.item_id.value_counts()).fillna(0)
-    f["user_n_events"] = f.user_id.map(past.user_id.value_counts()).fillna(0)
-
-    <span class="c"># how much of the user's history is in this item's genre</span>
-    g = past.merge(items[["item_id", "genre"]], on="item_id")
-    share = g.groupby(["user_id", "genre"]).size() / g.groupby("user_id").size()
-    f = f.merge(items[["item_id", "genre", "year"]], on="item_id", how="left")
-    f["user_genre_share"] = share.reindex(pd.MultiIndex.from_frame(f[["user_id", "genre"]])).fillna(0).to_numpy()
-
-    <span class="c"># recency: days since the user last touched this genre</span>
-    last = g.groupby(["user_id", "genre"]).timestamp.max()
-    t = last.reindex(pd.MultiIndex.from_frame(f[["user_id", "genre"]])).to_numpy()
-    f["days_since_genre"] = np.where(np.isnan(t), 999, (cutoff - t) / 86400)
-    f["rank_in_retrieval"] = f.groupby("user_id").retrieval_score.rank(ascending=False)
-    return f
-
-def add_labels(f, events, cutoff, horizon=7 * 86400):
-    """Label 1 if the user interacts with the item in the window after `cutoff`."""
-    fut = events[(events.timestamp &gt;= cutoff) &amp; (events.timestamp &lt; cutoff + horizon)]
-    pos = set(zip(fut.user_id, fut.item_id))
-    f["label"] = [int((u, i) in pos) for u, i in zip(f.user_id, f.item_id)]
-    return f</code></pre>
 <h3>LambdaMART</h3>
 <p><span class="term" data-tip="g-lambdamart" tabindex="0">LambdaMART</span> (Burges, 2010) is gradient-boosted trees trained with LambdaRank gradients. For each pair of items (i relevant, j not) in one user's list, with scores s<sub>i</sub> and s<sub>j</sub>, the gradient is the RankNet pairwise gradient multiplied by how much NDCG would change if the two swapped places:</p>
 <div class="math">λ<sub>ij</sub> = −σ / (1 + e<sup>σ(s<sub>i</sub> − s<sub>j</sub>)</sup>) · |ΔNDCG<sub>ij</sub>|</div>
 <p>Numbers: one relevant item, sitting at rank 3 below an irrelevant item at rank 1. Swapping them changes DCG by 1/log<sub>2</sub>2 − 1/log<sub>2</sub>4 = 1 − 0.5 = 0.5, so |ΔNDCG| = 0.5. The same mistake at ranks 9 and 10 changes DCG by 1/log<sub>2</sub>10 − 1/log<sub>2</sub>11 = 0.301 − 0.289 = 0.012. The top-of-list error gets about 40 times the gradient, which is how a loss can focus on the head of the list even though NDCG itself is not differentiable.</p>
-<div class="code-title">LambdaMART with LightGBM</div>
-<pre class="code" data-copy><code>import lightgbm as lgb
-
-FEATURES = ["retrieval_score", "rank_in_retrieval", "item_pop_all", "item_pop_7d",
-            "user_n_events", "user_genre_share", "days_since_genre", "year"]
-
-def groups(f):
-    return f.groupby("user_id", sort=False).size().to_numpy()
-
-<span class="c"># rows of one user must be contiguous; drop users with no positive (nothing to rank)</span>
-tr = tr_frame[tr_frame.groupby("user_id").label.transform("max") == 1].sort_values("user_id")
-va = va_frame[va_frame.groupby("user_id").label.transform("max") == 1].sort_values("user_id")
-
-ranker = lgb.LGBMRanker(objective="lambdarank", n_estimators=1000, learning_rate=0.05,
-                        num_leaves=63, min_child_samples=50, subsample=0.8, subsample_freq=1,
-                        colsample_bytree=0.8)
-ranker.fit(tr[FEATURES], tr.label, group=groups(tr),
-           eval_set=[(va[FEATURES], va.label)], eval_group=[groups(va)], eval_at=[10],
-           callbacks=[lgb.early_stopping(50)])
-
-va["score"] = ranker.predict(va[FEATURES])
-importance = pd.Series(ranker.booster_.feature_importance("gain"), FEATURES).sort_values()</code></pre>
 <div class="callout tip"><span class="h">What to check after training</span><p>Feature importance by gain (a retrieval score at the top is normal; a leaked feature dominating everything is not). NDCG@10 per user segment: new vs heavy users, by country. And the lift over simply sorting by the best retrieval score, which is the baseline the ranker must beat.</p></div>
 <h3>Learned feature crosses</h3>
 <p>Trees find feature interactions by splitting, but sparse categorical features with millions of values (user id × item id, query term × category) are better served by embeddings. A <span class="term" data-tip="g-fm" tabindex="0">factorization machine</span> (Rendle, 2010) gives every feature value a vector v and models every pair:</p>
@@ -936,91 +637,20 @@ importance = pd.Series(ranker.booster_.feature_importance("gain"), FEATURES).sor
 <tr><td>DeepFM (Guo et al., 2017)</td><td>All pairs, learned (FM)</td><td>FM and MLP share one embedding table; no hand-made crosses</td></tr>
 <tr><td>DCN / DCN-v2 (Wang et al., 2017, 2021)</td><td>Explicit, bounded degree</td><td>Cross layers x<sub>l+1</sub> = x<sub>0</sub> ⊙ (W x<sub>l</sub> + b) + x<sub>l</sub>: layer l builds crosses up to degree l + 1</td></tr>
 </tbody></table></div>
-<div class="code-title">DeepFM in PyTorch</div>
-<pre class="code" data-copy><code>class DeepFM(nn.Module):
-    """Every feature is a categorical field; the FM part models all pairwise interactions
-    in O(F k), the MLP part higher-order ones, and both share the embeddings."""
-    def __init__(self, field_sizes, k=16, hidden=(256, 128)):
-        super().__init__()
-        self.offsets = torch.tensor([0, *np.cumsum(field_sizes)[:-1]])
-        n = int(sum(field_sizes))
-        self.w = nn.Embedding(n, 1)<span class="c">                 # first-order weights</span>
-        self.v = nn.Embedding(n, k)<span class="c">                 # factor vectors</span>
-        layers, d = [], k * len(field_sizes)
-        for h in hidden:
-            layers += [nn.Linear(d, h), nn.ReLU(), nn.Dropout(0.2)]
-            d = h
-        self.mlp = nn.Sequential(*layers, nn.Linear(d, 1))
-        self.bias = nn.Parameter(torch.zeros(1))
-
-    def forward(self, x):<span class="c">                           # x: B x F field values</span>
-        x = x + self.offsets
-        E = self.v(x)<span class="c">                               # B x F x k</span>
-        first = self.w(x).sum((1, 2))
-        s = E.sum(1)
-        fm = 0.5 * (s.pow(2) - E.pow(2).sum(1)).sum(-1)<span class="c">   # sum over pairs &lt;v_i, v_j&gt;</span>
-        deep = self.mlp(E.flatten(1)).squeeze(-1)
-        return self.bias + first + fm + deep<span class="c">        # a logit: train with BCEWithLogitsLoss</span></code></pre>
-<div class="code-title">A DCN-v2 cross layer</div>
-<pre class="code" data-copy><code>class CrossLayer(nn.Module):
-    """DCN-v2: x_{l+1} = x_0 * (W x_l + b) + x_l, an explicit feature cross per layer."""
-    def __init__(self, d):
-        super().__init__()
-        self.lin = nn.Linear(d, d)
-
-    def forward(self, x0, x):
-        return x0 * self.lin(x) + x</code></pre>
-<p>On a dataset of a few million rows with dense, hand-built features, LightGBM is usually as good and far easier. Neural rankers pull ahead with very large data, many high-cardinality ids, and raw sequences or embeddings as inputs.</p>
+<p>On a dataset of a few million rows with dense, hand-built features, gradient-boosted trees are usually as good and far easier to train. Neural rankers pull ahead with very large data, many high-cardinality ids, and raw sequences or embeddings as inputs.</p>
 <div class="takeaways"><h3>Key takeaways</h3><ul><li>Ranker quality comes mostly from user × item features computed point-in-time.</li><li>LambdaMART weights each pair's gradient by its effect on NDCG, focusing learning on the top of the list.</li><li>FMs, DeepFM and DCN learn feature crosses from embeddings; start with gradient-boosted trees on tabular data.</li></ul></div>
 <div class="qa"><h3>Check yourself</h3><details><summary>An FM uses only two features, the one-hot user id and the one-hot item id. What model is it?</summary><div class="a"><p>With x<sub>u</sub> = 1 and x<sub>i</sub> = 1 and all else 0, ŷ = w<sub>0</sub> + w<sub>u</sub> + w<sub>i</sub> + ⟨v<sub>u</sub>, v<sub>i</sub>⟩: a global bias, a user bias, an item bias and a dot product. That is biased matrix factorization from Part 4.</p></div></details></div>
 </section>
 
 <section class="part" id="p-seq" data-part="p-seq" data-short="Sequential recommendation"><header class="part-head"><p class="eyebrow">Part 10</p><h2>Sequential recommendation: what comes next</h2></header>
-<div class="goals"><b>In this part</b><ul><li>Why order matters, and the next-item task</li><li>GRU4Rec, SASRec and BERT4Rec</li><li>A SASRec implementation and its training loss</li></ul></div>
+<div class="goals"><b>In this part</b><ul><li>Why order matters, and the next-item task</li><li>GRU4Rec, SASRec and BERT4Rec</li><li>How SASRec is trained and evaluated</li></ul></div>
 <p>Matrix factorization treats a user's history as a set. But someone who just bought a camera needs a memory card now, not another camera, and someone binge-watching a series wants the next episode. Sequential models read the history in order and predict the next item, much as a language model predicts the next token (<a href="https://vibhuverma17.github.io/nn2llms/alexnet-to-llms.html#p-llm">companion page, Part 14</a>).</p>
 <div class="tablewrap"><table class="plain"><thead><tr><th>Model</th><th>Architecture</th><th>Training</th></tr></thead><tbody>
 <tr><td>GRU4Rec (Hidasi et al., 2016)</td><td>A GRU over the session's clicks</td><td>Next item, ranking losses with in-batch negatives; built for anonymous sessions</td></tr>
 <tr><td><span class="term" data-tip="g-sasrec" tabindex="0">SASRec</span> (Kang &amp; McAuley, 2018)</td><td>Causal self-attention, like a small GPT</td><td>Next item at every position at once</td></tr>
 <tr><td><span class="term" data-tip="g-bert4rec" tabindex="0">BERT4Rec</span> (Sun et al., 2019)</td><td>Bidirectional self-attention, like BERT</td><td>Mask random items and predict them</td></tr>
 </tbody></table></div>
-<p>The original SASRec trained with one sampled negative per position and binary cross-entropy. Later reproductions found that a full softmax cross-entropy over all items (or many sampled negatives) makes SASRec much stronger, enough that a well-trained SASRec matches or beats BERT4Rec on most datasets. The code below uses full softmax:</p>
-<div class="code-title">Training sequences: last L + 1 items, left-padded</div>
-<pre class="code" data-copy><code><span class="c"># Build training sequences: each user's items in time order, last L+1 kept, left-padded</span>
-L = 50
-item_index = {it: n + 1 for n, it in enumerate(item_ids)}<span class="c">     # 0 is reserved for padding</span>
-seqs = (train.sort_values("timestamp")
-             .groupby("user_id").item_id
-             .apply(lambda s: [item_index[i] for i in s][-(L + 1):]))
-batch = torch.tensor([[0] * (L + 1 - len(s)) + s for s in seqs], dtype=torch.long)</code></pre>
-<div class="code-title">SASRec in PyTorch</div>
-<pre class="code" data-copy><code>class SASRec(nn.Module):
-    """Next-item prediction with a causal Transformer over the user's item sequence.
-    Item id 0 is padding; sequences are left-padded to length L."""
-    def __init__(self, n_items, d=64, L=50, layers=2, heads=1, dropout=0.2):
-        super().__init__()
-        self.item = nn.Embedding(n_items + 1, d, padding_idx=0)
-        self.pos = nn.Embedding(L, d)
-        layer = nn.TransformerEncoderLayer(d, heads, 4 * d, dropout,
-                                           batch_first=True, norm_first=True)
-        self.enc = nn.TransformerEncoder(layer, layers)
-        self.norm = nn.LayerNorm(d)
-
-    def forward(self, seq):<span class="c">                          # B x T item ids</span>
-        T = seq.size(1)
-        x = self.item(seq) * self.item.embedding_dim ** 0.5 + self.pos.weight[:T]
-        causal = torch.triu(torch.ones(T, T, dtype=torch.bool, device=seq.device), 1)
-        h = self.norm(self.enc(x, mask=causal))<span class="c">      # position t sees items 1..t only</span>
-        return h @ self.item.weight.T<span class="c">                # B x T x (n_items + 1) logits, tied weights</span>
-
-<span class="c"># Training: predict item t+1 from items 1..t at every position at once</span>
-def sasrec_loss(model, seq):<span class="c">                         # seq: B x (L + 1)</span>
-    logits = model(seq[:, :-1])
-    target = seq[:, 1:]
-    return F.cross_entropy(logits.reshape(-1, logits.size(-1)), target.reshape(-1),
-                           ignore_index=0)<span class="c">           # no loss where the target is padding</span>
-
-<span class="c"># Inference: the last position's logits rank every item as the next one</span>
-<span class="c"># scores = model(last_L_items)[:, -1]</span></code></pre>
+<p>The original SASRec trained with one sampled negative per position and binary cross-entropy. Later reproductions found that a full softmax cross-entropy over all items (or many sampled negatives) makes SASRec much stronger, enough that a well-trained SASRec matches or beats BERT4Rec on most datasets.</p>
 <p>Evaluate with leave-last-out (Part 1): feed each user's sequence without the test item and rank all items with the last position's logits, excluding items already in the sequence if repeats are not allowed in your domain. Repeat purchases (groceries, music) are often the strongest signal, so check how a simple "recommend what they bought before" baseline does first.</p>
 <div class="takeaways"><h3>Key takeaways</h3><ul><li>Sequential models predict the next item from the ordered history, capturing short-term intent.</li><li>SASRec is a causal Transformer over item ids; with a full softmax loss it is a very strong baseline.</li><li>Evaluate by leave-last-out and compare against a repeat-consumption baseline.</li></ul></div>
 <div class="qa"><h3>Check yourself</h3><details><summary>Why does SASRec use a causal mask, and BERT4Rec not?</summary><div class="a"><p>SASRec trains on next-item prediction at every position, so position t must not see items after t, or it would read the answer. BERT4Rec trains by masking items and predicting them from both sides, like BERT; at inference it appends a [mask] after the last item and predicts that.</p></div></details></div>
@@ -1036,7 +666,7 @@ def sasrec_loss(model, seq):<span class="c">                         # seq: B x 
 </div>
 
 <div class="pane" id="pane-c" role="tabpanel" hidden>
-<header id="part-three" class="pane-head"><p class="eyebrow">Part III · evaluation and beyond accuracy</p><h1>Measuring a recommender honestly, and what accuracy misses</h1><p class="lede">A recommender is only as good as the way it is measured. This part covers the ranking metrics, the evaluation traps that have misled published research, the qualities a list needs beyond accuracy, and the bias built into logged data: position bias, off-policy evaluation and exploration with bandits. It ends with the whole pipeline in one script.</p><ol class="road"><li><a href="#p-metrics"><b>12.</b> Ranking metrics</a></li><li><a href="#p-beyond"><b>13.</b> Beyond accuracy</a></li><li><a href="#p-bias"><b>14.</b> Bias, counterfactuals and bandits</a></li><li><a href="#p-e2e"><b>15.</b> End to end, and reference</a></li></ol></header>
+<header id="part-three" class="pane-head"><p class="eyebrow">Part III · evaluation and beyond accuracy</p><h1>Measuring a recommender honestly, and what accuracy misses</h1><p class="lede">A recommender is only as good as the way it is measured. This part covers the ranking metrics, the evaluation traps that have misled published research, the qualities a list needs beyond accuracy, and the bias built into logged data: position bias, off-policy evaluation and exploration with bandits. It ends with the whole pipeline as a checklist.</p><ol class="road"><li><a href="#p-metrics"><b>12.</b> Ranking metrics</a></li><li><a href="#p-beyond"><b>13.</b> Beyond accuracy</a></li><li><a href="#p-bias"><b>14.</b> Bias, counterfactuals and bandits</a></li><li><a href="#p-e2e"><b>15.</b> End to end, and reference</a></li></ol></header>
 
 <section class="part" id="p-metrics" data-part="p-metrics" data-short="Ranking metrics"><header class="part-head"><p class="eyebrow">Part 12</p><h2>Ranking metrics: precision, recall, MAP, MRR, NDCG</h2></header>
 <div class="goals"><b>In this part</b><ul><li>The five standard top-k metrics, worked on one list</li><li>A playground to see how each reacts to hits and their positions</li><li>Two traps: sampled metrics and averaging choices</li></ul></div>
@@ -1068,44 +698,6 @@ def sasrec_loss(model, seq):<span class="c">                         # seq: B x 
 <div class="met-out" id="met-out" aria-live="polite"></div>
 </div>
 <p class="note">Move the same two hits from ranks 1 and 3 to ranks 4 and 5: precision and recall don't change, but MRR falls from 1.0 to 0.25 and NDCG from 0.70 to 0.38. That sensitivity to position is why NDCG and MAP are the usual headline metrics.</p>
-<div class="code-title">The metrics, and a full-ranking evaluation loop</div>
-<pre class="code" data-copy><code>def precision_at_k(ranked, relevant, k):
-    return len(set(ranked[:k]) &amp; relevant) / k
-
-def recall_at_k(ranked, relevant, k):
-    return len(set(ranked[:k]) &amp; relevant) / len(relevant)
-
-def average_precision_at_k(ranked, relevant, k):
-    hits, total = 0, 0.0
-    for r, item in enumerate(ranked[:k], start=1):
-        if item in relevant:
-            hits += 1
-            total += hits / r<span class="c">                    # precision at each hit</span>
-    return total / min(len(relevant), k)
-
-def reciprocal_rank(ranked, relevant):
-    for r, item in enumerate(ranked, start=1):
-        if item in relevant:
-            return 1.0 / r
-    return 0.0
-
-def ndcg_at_k(ranked, relevant, k):
-    dcg = sum(1.0 / np.log2(r + 1) for r, item in enumerate(ranked[:k], start=1) if item in relevant)
-    idcg = sum(1.0 / np.log2(r + 1) for r in range(1, min(len(relevant), k) + 1))
-    return dcg / idcg
-
-def evaluate(recommend, holdout, k=10):
-    """holdout: DataFrame of (user_id, item_id) held-out positives. Full ranking, no sampling."""
-    truth = holdout.groupby("user_id").item_id.apply(set)
-    rows = []
-    for user, relevant in truth.items():
-        if user not in user_ids:
-            continue<span class="c">                              # cold-start users need their own evaluation</span>
-        u = user_ids.get_loc(user)
-        ranked = list(item_ids[recommend(u, k)])
-        rows.append((recall_at_k(ranked, relevant, k), ndcg_at_k(ranked, relevant, k),
-                     reciprocal_rank(ranked, relevant)))
-    return pd.DataFrame(rows, columns=[f"recall@{k}", f"ndcg@{k}", "mrr"]).mean()</code></pre>
 <h3>Two traps</h3>
 <div class="callout warn"><span class="h">Sampled metrics</span><p>Many papers rank the held-out item against 100 randomly sampled items instead of the whole catalogue, because it is cheaper. Krichene and Rendle (2020) showed that these <span class="term" data-tip="g-sampled" tabindex="0">sampled metrics</span> are not consistent with the full-catalogue ones: they can change which of two models looks better. Rank against all items; with a sparse matrix and a top-k partial sort it is cheap enough for millions of users.</p></div>
 <div class="callout note"><span class="h">How you average matters</span><p>Average per user (each user counts once) or per interaction (heavy users count more)? Report which. Look at the metric by user segment too: a model that wins overall can lose on new users, who are often the ones you most need to keep. And use the same k, the same candidate set, and the same filtering of already-seen items for every model you compare.</p></div>
@@ -1117,42 +709,9 @@ def evaluate(recommend, holdout, k=10):
 <div class="goals"><b>In this part</b><ul><li>Why the most accurate list is often not the best one</li><li>Metrics for coverage, diversity, novelty and popularity bias</li><li>Re-ranking for diversity with MMR, in a playground</li></ul></div>
 <p>A list of ten near-identical items can score well on NDCG and still be a poor recommendation. Accuracy metrics also reward a model for recommending popular items, which the held-out data over-represents, so models drift toward the head of the catalogue and new items never get a chance. Four extra measurements catch this:</p>
 <div class="grid"><div class="concept"><h3><span class="sw teal"></span><span class="term" data-tip="g-coverage" tabindex="0">Coverage</span></h3><p>The share of the catalogue recommended to anyone. If 2% of items fill every list, 98% of the catalogue is invisible.</p></div><div class="concept"><h3><span class="sw teal"></span><span class="term" data-tip="g-diversity" tabindex="0">Diversity</span></h3><p>How different the items inside one list are, typically the mean pairwise 1 − cosine of their vectors.</p></div><div class="concept"><h3><span class="sw teal"></span><span class="term" data-tip="g-novelty" tabindex="0">Novelty</span></h3><p>How unfamiliar the items are: the mean −log<sub>2</sub> popularity. Measures whether you help users discover.</p></div><div class="concept"><h3><span class="sw teal"></span><span class="term" data-tip="g-calibration" tabindex="0">Calibration</span></h3><p>Whether the list's mix of genres matches the user's history (Steck, 2018), so minority interests aren't crowded out.</p></div></div>
-<div class="code-title">Beyond-accuracy metrics</div>
-<pre class="code" data-copy><code>def catalog_coverage(rec_lists, n_items):
-    return len({i for recs in rec_lists for i in recs}) / n_items
-
-def intra_list_diversity(recs, item_vecs):
-    """Mean pairwise (1 - cosine) inside one list; item_vecs are unit-length rows."""
-    V = item_vecs[recs]
-    sim = V @ V.T
-    n = len(recs)
-    return 1.0 - (sim.sum() - n) / (n * (n - 1))
-
-def novelty(recs, popularity, n_users):
-    """Mean self-information: recommending rare items scores higher."""
-    p = popularity[recs] / n_users
-    return float(np.mean(-np.log2(np.clip(p, 1e-12, None))))
-
-def popularity_lift(rec_lists, popularity):
-    """Average popularity of recommended items over that of the catalogue: 1.0 = no bias."""
-    recs = np.concatenate(rec_lists)
-    return popularity[recs].mean() / popularity.mean()</code></pre>
 <h3>Re-ranking with MMR</h3>
 <p><span class="term" data-tip="g-mmr" tabindex="0">Maximal Marginal Relevance</span> (Carbonell and Goldstein, 1998) builds the list one item at a time, each time taking the candidate with the best trade-off between its relevance and its similarity to items already chosen:</p>
 <div class="math">next = argmax<sub>i ∉ S</sub> [ λ · rel(i) − (1 − λ) · max<sub>j ∈ S</sub> sim(i, j) ]</div>
-<div class="code-title">MMR re-ranking</div>
-<pre class="code" data-copy><code>def mmr(candidates, relevance, item_vecs, k=10, lam=0.7):
-    """Maximal Marginal Relevance (Carbonell &amp; Goldstein, 1998): greedily add the item with
-    the best trade-off between relevance and similarity to what is already chosen."""
-    chosen, pool = [], list(candidates)
-    while pool and len(chosen) &lt; k:
-        if chosen:
-            max_sim = (item_vecs[pool] @ item_vecs[chosen].T).max(axis=1)
-        else:
-            max_sim = np.zeros(len(pool))
-        gain = lam * relevance[pool] - (1 - lam) * max_sim
-        chosen.append(pool.pop(int(np.argmax(gain))))
-    return chosen</code></pre>
 <h3>Try it: trade relevance for diversity</h3>
 <div class="sim" id="mmr" role="group" aria-label="MMR diversity playground">
 <div class="sim-bar"><label class="grp" for="mmr-l">λ <input id="mmr-l" type="range" min="0" max="1" step="0.05" value="1"><output id="mmr-lo">1.00</output></label></div>
@@ -1174,58 +733,10 @@ def popularity_lift(rec_lists, popularity):
 <p>If the old system logged the probability p<sub>0</sub> with which it showed each item, you can estimate how a new policy π would have done without deploying it. <span class="term" data-tip="g-ips" tabindex="0">Inverse propensity scoring</span> reweights each logged reward by how much more (or less) likely π is to make the same choice:</p>
 <div class="math">V̂(π) = (1/n) Σ<sub>i</sub> r<sub>i</sub> · π(a<sub>i</sub> | x<sub>i</sub>) / p<sub>0</sub>(a<sub>i</sub> | x<sub>i</sub>)</div>
 <p>The estimate is unbiased but can have huge variance when p<sub>0</sub> is small, so practitioners clip the weights or self-normalize them (SNIPS). It only works if the logging policy gave every action some chance: a deterministic recommender logs nothing about the items it never shows, which is one more reason to keep a little exploration in production. <span class="term" data-tip="g-ope" tabindex="0">Off-policy evaluation</span> is a filter before an A/B test, not a replacement for one.</p>
-<div class="code-title">IPS and SNIPS estimates from a log</div>
-<pre class="code" data-copy><code>def ips_value(logs, new_policy_prob, clip=10.0):
-    """Off-policy estimate of a new policy's click rate from logged data.
-    logs: rows with context x, shown item a, reward r (click 0/1) and the logging
-    policy's probability p0 of having shown a. new_policy_prob(x, a) is the new policy's."""
-    w = np.array([new_policy_prob(x, a) for x, a in zip(logs.x, logs.a)]) / logs.p0.to_numpy()
-    w = np.minimum(w, clip)<span class="c">                    # clipped IPS: less variance, a little bias</span>
-    r = logs.r.to_numpy()
-    ips = np.mean(w * r)
-    snips = np.sum(w * r) / np.sum(w)<span class="c">          # self-normalized IPS</span>
-    return ips, snips
-
-<span class="c"># Position bias: weight each click by 1 / P(position examined) when training a ranker</span>
-<span class="c"># propensity = {1: 1.0, 2: 0.62, 3: 0.48, ...}  (estimated, e.g. from result randomization)</span>
-<span class="c"># sample_weight = clicks.position.map(propensity).rdiv(1.0)</span></code></pre>
 <h3>Exploration: bandits</h3>
 <p>A <span class="term" data-tip="g-bandit" tabindex="0">multi-armed bandit</span> chooses what to show, observes a click or not, and updates. It has to balance exploiting the item that looks best against exploring items it is unsure about, which may be better. Three strategies:</p>
 <ul><li><b>Greedy</b>: always show the current best estimate. Can lock onto a mediocre item after a lucky start.</li><li><b>ε-greedy</b>: greedy, but a random item a fraction ε of the time. Simple; keeps exploring bad items forever.</li><li><b><span class="term" data-tip="g-thompson" tabindex="0">Thompson sampling</span></b>: keep a Beta(clicks + 1, non-clicks + 1) posterior per item, draw one sample from each, show the highest. Exploration fades naturally as the posteriors narrow.</li></ul>
 <p><span class="term" data-tip="g-linucb" tabindex="0">LinUCB</span> (Li, Chu, Langford and Schapire, 2010, on the Yahoo! front page) adds context: a ridge regression per item on user features, choosing the item with the highest predicted reward plus an uncertainty bonus.</p>
-<div class="code-title">Thompson sampling and LinUCB</div>
-<pre class="code" data-copy><code>class BetaThompson:
-    """Thompson sampling for click/no-click rewards, one Beta posterior per item."""
-    def __init__(self, n_items, a0=1.0, b0=1.0, seed=0):
-        self.a = np.full(n_items, a0)
-        self.b = np.full(n_items, b0)
-        self.rng = np.random.default_rng(seed)
-
-    def choose(self, k=1):
-        draws = self.rng.beta(self.a, self.b)<span class="c">       # one plausible CTR per item</span>
-        return np.argsort(-draws)[:k]
-
-    def update(self, item, clicked):
-        self.a[item] += clicked
-        self.b[item] += 1 - clicked
-
-class LinUCB:
-    """Li et al. (2010), disjoint model: one ridge regression per item on context x."""
-    def __init__(self, n_items, d, alpha=1.0):
-        self.A = np.stack([np.eye(d)] * n_items)
-        self.b = np.zeros((n_items, d))
-        self.alpha = alpha
-
-    def choose(self, x):
-        A_inv = np.linalg.inv(self.A)<span class="c">                      # n_items x d x d</span>
-        theta = np.einsum("nij,nj-&gt;ni", A_inv, self.b)
-        mean = theta @ x
-        width = np.sqrt(np.einsum("i,nij,j-&gt;n", x, A_inv, x))
-        return int(np.argmax(mean + self.alpha * width))<span class="c">   # optimism under uncertainty</span>
-
-    def update(self, item, x, reward):
-        self.A[item] += np.outer(x, x)
-        self.b[item] += reward * x</code></pre>
 <h3>Try it: three strategies, three items</h3>
 <div class="sim" id="bnd" role="group" aria-label="Bandit simulation">
 <div class="sim-bar">
@@ -1242,37 +753,9 @@ class LinUCB:
 </section>
 
 <section class="part" id="p-e2e" data-part="p-e2e" data-short="End to end, and reference"><header class="part-head"><p class="eyebrow">Part 15</p><h2>End to end, and reference</h2></header>
-<div class="goals"><b>In this part</b><ul><li>The whole pipeline as one script</li><li>A checklist for a recommender project</li><li>The papers behind each part</li></ul></div>
-<p>The parts fit together into one workflow. The script below is the skeleton: each helper wraps the snippet from the part named beside it.</p>
-<div class="code-title">From log to evaluated ranking</div>
-<pre class="code" data-copy><code><span class="c"># End to end on MovieLens-1M: data -&gt; baselines -&gt; candidates -&gt; ranker -&gt; evaluation.</span>
-<span class="c"># Each helper below wraps the snippet of the same idea in the part named beside it.</span>
-import numpy as np, pandas as pd
-
-<span class="c"># 1. Data (Part 1): implicit positives, 5-core, time-ordered leave-last-out</span>
-df = load_and_filter("ml-1m/ratings.dat")
-train, valid, test = split_leave_last_out(df)
-X, user_ids, item_ids = interaction_matrix(train)
-
-<span class="c"># 2. Baselines first (Parts 2-3): every later model must beat these on the same split</span>
-for name, rec in [("popular", recommend_popular), ("item-kNN", recommend_itemknn),
-                  ("EASE", recommend_ease)]:
-    print(name, evaluate(rec, valid, k=10).round(4).to_dict())
-
-<span class="c"># 3. Candidates (Part 8): union of a few cheap retrievers, ~200 items per user</span>
-cands = union_candidates(user_ids, [ease_topn(300), itemknn_topn(100), popular_topn(50)])
-print("candidate recall@200 on valid:", candidate_recall(cands, valid))<span class="c">   # ranker's ceiling</span>
-
-<span class="c"># 4. Ranker (Part 9): features before the cutoff, labels after it, LambdaMART</span>
-tr_frame = add_labels(build_ranking_frame(cands_at(t1), events, t1), events, t1)
-va_frame = add_labels(build_ranking_frame(cands_at(t2), events, t2), events, t2)
-ranker = fit_lambdamart(tr_frame, va_frame)
-
-<span class="c"># 5. Evaluate once on test (Part 12) and check beyond-accuracy metrics (Part 13)</span>
-final = rerank_with(ranker, cands_at(t3), diversify=lambda c, s: mmr(c, s, item_vecs, lam=0.8))
-print(evaluate(final, test, k=10))
-print("coverage", catalog_coverage(all_lists(final), len(item_ids)),
-      "popularity lift", popularity_lift(all_lists(final), popularity))</code></pre>
+<div class="goals"><b>In this part</b><ul><li>The whole pipeline, step by step</li><li>A checklist for a recommender project</li><li>The papers behind each part</li></ul></div>
+<p>The parts fit together into one workflow. Each step's output is the next step's input, and each has its own check.</p>
+<ol><li><b>Define the data</b> (Part 1): choose what counts as a positive, filter, and split by time into train, validation and test.</li><li><b>Baselines</b> (Parts 2–3): popularity, item-kNN and EASE, tuned on validation. Every later model must beat these on the same split.</li><li><b>Retrieval</b> (Parts 4, 7, 8): union a few cheap generators to get a few hundred candidates per user, and measure candidate recall, the ceiling for everything after.</li><li><b>Ranking</b> (Part 9): build point-in-time features for each candidate, label with what happened after the cutoff, and train LambdaMART or a neural ranker. Compare against sorting by the best retrieval score.</li><li><b>Re-ranking</b> (Part 13): diversify with MMR, calibrate to the user's mix of interests.</li><li><b>Evaluate once on test</b> (Parts 12–13): full-catalogue NDCG and recall per user and by segment, plus coverage, diversity, novelty and popularity lift.</li><li><b>Close the loop</b> (Part 14): log what was shown and with what probability, keep some exploration, and use off-policy estimates to choose what to A/B test.</li></ol>
 <h3>Checklist</h3>
 <div class="tablewrap"><table class="plain"><thead><tr><th>Stage</th><th>Question to answer</th><th>Part</th></tr></thead><tbody>
 <tr><td>Problem</td><td>What is a positive? What does the user see, and how many items?</td><td>0</td></tr>
@@ -1324,7 +807,7 @@ print("coverage", catalog_coverage(all_lists(final), len(item_ids)),
 <div class="gl-nav"><a href="#gl-A">A</a><a href="#gl-B">B</a><a href="#gl-C">C</a><a href="#gl-E">E</a><a href="#gl-F">F</a><a href="#gl-H">H</a><a href="#gl-I">I</a><a href="#gl-K">K</a><a href="#gl-L">L</a><a href="#gl-M">M</a><a href="#gl-N">N</a><a href="#gl-O">O</a><a href="#gl-P">P</a><a href="#gl-R">R</a><a href="#gl-S">S</a><a href="#gl-T">T</a></div><div class="gl-group" id="gl-A"><h4>A</h4><dl class="gloss"><div class="gl"><dt>Alternating least squares</dt><dd>Fit matrix factorization by fixing item vectors and solving every user in closed form, then the reverse, and repeating. Parallel and well suited to implicit data.</dd></div><div class="gl"><dt>Approximate nearest neighbours</dt><dd>Indexes (HNSW, IVF, product quantization) that find most of the top dot-product matches without scanning every item. Their recall must be measured against exact search.</dd></div></dl></div><div class="gl-group" id="gl-B"><h4>B</h4><dl class="gloss"><div class="gl"><dt>BERT4Rec</dt><dd>Sun et al. (2019): a bidirectional Transformer over item sequences trained by masking items and predicting them, as in BERT.</dd></div><div class="gl"><dt>BPR</dt><dd>Bayesian Personalized Ranking (Rendle et al., 2009): maximize ln σ(x̂ui − x̂uj) over triples of user, observed item i and sampled item j.</dd></div></dl></div><div class="gl-group" id="gl-C"><h4>C</h4><dl class="gloss"><div class="gl"><dt>Calibration</dt><dd>Steck (2018): a list is calibrated when its mix of genres matches the user&#x27;s history, so a user who is 70% drama and 30% comedy is not shown 100% drama.</dd></div><div class="gl"><dt>Candidate generation</dt><dd>The first stage: a cheap model narrows millions of items to hundreds or thousands per user. Its recall caps everything after it.</dd></div><div class="gl"><dt>Catalogue coverage</dt><dd>The share of all items that appear in at least one user&#x27;s recommendations. Low coverage means the system only ever shows the head.</dd></div><div class="gl"><dt>Cold start</dt><dd>A new user or new item has no interactions yet, so collaborative filtering has nothing to learn from. Content features, popularity and exploration fill the gap.</dd></div><div class="gl"><dt>Collaborative filtering</dt><dd>Recommending from the pattern of who interacted with what, with no item content: users who agreed before tend to agree again.</dd></div><div class="gl"><dt>Confidence weighting</dt><dd>Implicit ALS (Hu, Koren &amp; Volinsky, 2008) treats every cell as a 0 or 1 preference, weighted by confidence c = 1 + α·count, so observed cells matter more than empty ones.</dd></div><div class="gl"><dt>Content-based filtering</dt><dd>Recommending items whose features (text, genre, image embeddings) resemble those of items the user liked. Works for new items, but can stay narrow.</dd></div></dl></div><div class="gl-group" id="gl-E"><h4>E</h4><dl class="gloss"><div class="gl"><dt>EASE</dt><dd>Embarrassingly Shallow Autoencoder (Steck, 2019): an item-item weight matrix with a zero diagonal, fitted in closed form by one matrix inverse. A strong baseline for implicit data.</dd></div><div class="gl"><dt>Explicit feedback</dt><dd>A preference the user states directly, such as a 1–5 star rating or a thumbs up or down. Clear, but scarce, and given mostly by the users who care most.</dd></div></dl></div><div class="gl-group" id="gl-F"><h4>F</h4><dl class="gloss"><div class="gl"><dt>Factorization machine</dt><dd>Rendle (2010): a linear model plus a factorized weight ⟨vi, vj⟩ for every pair of features, so feature crosses are learned even when the pair was rarely seen.</dd></div><div class="gl"><dt>Feature cross</dt><dd>A feature built from a combination of others, such as user country × item language. Wide &amp; Deep crosses by hand; FM, DeepFM and DCN learn them.</dd></div></dl></div><div class="gl-group" id="gl-H"><h4>H</h4><dl class="gloss"><div class="gl"><dt>Hybrid recommender</dt><dd>Combining collaborative and content signals: blending scores, using content features inside a factor model, or both feeding a ranker.</dd></div></dl></div><div class="gl-group" id="gl-I"><h4>I</h4><dl class="gloss"><div class="gl"><dt>Implicit feedback</dt><dd>Behaviour that hints at preference without stating it: clicks, plays, purchases, watch time. Plentiful, but only positive: a missing interaction may mean &#x27;not interested&#x27; or &#x27;never saw it&#x27;.</dd></div><div class="gl"><dt>Intra-list diversity</dt><dd>The average dissimilarity between items in one recommendation list, usually 1 − cosine similarity of their vectors.</dd></div><div class="gl"><dt>Inverse propensity scoring</dt><dd>Reweight each logged event by 1 / the probability it was shown or examined, so a biased log estimates what an unbiased one would have.</dd></div><div class="gl"><dt>Item-kNN</dt><dd>Score each item by its similarity to the items the user already has, with similarity computed from co-occurrence (cosine over the item columns).</dd></div></dl></div><div class="gl-group" id="gl-K"><h4>K</h4><dl class="gloss"><div class="gl"><dt>k-core filtering</dt><dd>Repeatedly dropping users and items with fewer than k interactions until none are left. Common in papers; it makes the data denser and the task easier than production.</dd></div></dl></div><div class="gl-group" id="gl-L"><h4>L</h4><dl class="gloss"><div class="gl"><dt>LambdaMART</dt><dd>Gradient-boosted trees trained with LambdaRank gradients: each pair&#x27;s gradient is weighted by how much swapping the two items would change NDCG.</dd></div><div class="gl"><dt>Leakage</dt><dd>Information from after the prediction time reaching training or features, such as a random split that trains on a user&#x27;s future. It inflates offline scores and fails online.</dd></div><div class="gl"><dt>LinUCB</dt><dd>A contextual bandit (Li et al., 2010): a ridge regression per item on context features, choosing the item with the highest mean plus an uncertainty bonus.</dd></div><div class="gl"><dt>Listwise loss</dt><dd>Scores a whole list at once, such as softmax cross-entropy over the positive and many negatives, or LambdaRank&#x27;s metric-weighted gradients.</dd></div><div class="gl"><dt>logQ correction</dt><dd>With in-batch negatives, popular items appear as negatives more often. Subtracting log of each item&#x27;s sampling probability from its logit removes that bias (Yi et al., 2019).</dd></div><div class="gl"><dt>Long tail</dt><dd>Most interactions go to a small share of popular items, while most items get few. Models trained on the log inherit and amplify this skew.</dd></div></dl></div><div class="gl-group" id="gl-M"><h4>M</h4><dl class="gloss"><div class="gl"><dt>MAP</dt><dd>Mean average precision: per user, average the precision at the rank of each hit, then average over users. Rewards hits near the top.</dd></div><div class="gl"><dt>Matrix factorization</dt><dd>Approximating the user-item matrix as the product of two thin matrices: a k-dimensional vector per user and per item, whose dot product predicts the score.</dd></div><div class="gl"><dt>MMR</dt><dd>Maximal Marginal Relevance: re-rank greedily, each time taking the item with the best mix of relevance and dissimilarity to the items already chosen.</dd></div><div class="gl"><dt>MRR</dt><dd>Mean reciprocal rank: 1 / rank of the first relevant item, averaged over users. Suits tasks with one right answer.</dd></div><div class="gl"><dt>Multi-armed bandit</dt><dd>Choosing repeatedly among options with unknown reward while learning from the outcome; balances exploring uncertain items against exploiting known good ones.</dd></div></dl></div><div class="gl-group" id="gl-N"><h4>N</h4><dl class="gloss"><div class="gl"><dt>NDCG@k</dt><dd>Normalized discounted cumulative gain: each hit is worth 1 / log2(rank + 1), summed and divided by the best possible sum. 1.0 is a perfect ordering.</dd></div><div class="gl"><dt>Negative sampling</dt><dd>Implicit data has no explicit negatives, so training draws unobserved items as stand-ins: uniformly, by popularity, from the same batch, or as hard negatives.</dd></div><div class="gl"><dt>Novelty</dt><dd>How unfamiliar recommended items are, often the mean −log2 of their popularity: recommending niche items scores high.</dd></div></dl></div><div class="gl-group" id="gl-O"><h4>O</h4><dl class="gloss"><div class="gl"><dt>Off-policy evaluation</dt><dd>Estimating how a new recommendation policy would perform using data logged under an old one, for example with IPS, before an A/B test.</dd></div></dl></div><div class="gl-group" id="gl-P"><h4>P</h4><dl class="gloss"><div class="gl"><dt>Pairwise loss</dt><dd>Learns from pairs: the positive item should score above a negative one. BPR and RankNet are pairwise.</dd></div><div class="gl"><dt>Pointwise loss</dt><dd>Treats each (user, item) pair alone: regress a rating or classify click vs no click. Simple, but the model never compares items against each other.</dd></div><div class="gl"><dt>Position bias</dt><dd>Items shown higher get more clicks whatever their relevance, because more people look there. Clicks are relevance × the chance of being seen.</dd></div><div class="gl"><dt>Precision@k</dt><dd>Of the top k recommended items, the share that are relevant.</dd></div></dl></div><div class="gl-group" id="gl-R"><h4>R</h4><dl class="gloss"><div class="gl"><dt>Ranker</dt><dd>The second stage: a richer model scores each candidate with many features, user, item and their interactions, and orders them.</dd></div><div class="gl"><dt>Recall@k</dt><dd>Of the user&#x27;s relevant held-out items, the share that appear in the top k.</dd></div></dl></div><div class="gl-group" id="gl-S"><h4>S</h4><dl class="gloss"><div class="gl"><dt>Sampled metrics</dt><dd>Ranking the held-out item among, say, 100 random negatives instead of the full catalogue. Krichene &amp; Rendle (2020) showed this can reverse which model looks better.</dd></div><div class="gl"><dt>SASRec</dt><dd>Self-Attentive Sequential Recommendation (Kang &amp; McAuley, 2018): a causal Transformer over a user&#x27;s item sequence that predicts the next item.</dd></div><div class="gl"><dt>Semantic IDs</dt><dd>Short sequences of discrete codes learned from item content embeddings, so similar items share prefixes and a sequence model can generate item IDs token by token (TIGER, 2023).</dd></div><div class="gl"><dt>Sparsity</dt><dd>The share of the user-item matrix that is empty. MovieLens-1M is about 95.5% empty; real catalogues are often over 99.9% empty.</dd></div></dl></div><div class="gl-group" id="gl-T"><h4>T</h4><dl class="gloss"><div class="gl"><dt>Thompson sampling</dt><dd>Draw a plausible reward for each option from its posterior and pick the best draw. Uncertain options win sometimes, so they get explored in proportion to their chance of being best.</dd></div><div class="gl"><dt>Two-tower model</dt><dd>Separate networks embed users and items into the same space; the score is a dot product, so all item vectors can be precomputed and searched with nearest-neighbour indexes.</dd></div></dl></div>
 </section>
 </div>
-<p class="end note">Written as a companion to <a href="https://vibhuverma17.github.io/nn2llms/alexnet-to-llms.html">Before and after the Transformer</a>. Code is illustrative and written for clarity; check library versions before running it.</p>
+<p class="end note">Written as a companion to <a href="https://vibhuverma17.github.io/nn2llms/alexnet-to-llms.html">Before and after the Transformer</a>.</p>
 </main>
 </div>
 <script>
