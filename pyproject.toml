@@ -1,0 +1,13 @@
+[project]
+name = "recommendation-system"
+version = "0.1.0"
+description = "Notebooks that build, improve and self-improve a recommender on MovieLens-1M"
+requires-python = ">=3.10"
+dependencies = [
+    "numpy",
+    "pandas",
+    "scipy",
+    "scikit-learn",
+    "matplotlib",
+    "jupyter",
+]
