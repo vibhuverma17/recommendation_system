@@ -14,11 +14,11 @@ The page is theory only: every part works the maths through with real numbers an
 
 All three use [MovieLens-1M](https://grouplens.org/datasets/movielens/1m/): 1,000,209 ratings of 3,706 movies by 6,040 users. Ratings of 4–5 stars count as likes.
 
-| Notebook | What it does | Result |
+| Notebook | What it covers | Result (test set) |
 |---|---|---|
-| [01 · Build a recommender](01_build_recommender.ipynb) | Explore the data, split by time (each user's last like is test), build popularity, item-kNN and EASE, evaluate against the full catalogue | Test recall@10: popularity 0.039, item-kNN 0.074, EASE 0.100 |
-| [02 · A method for improving it](02_improve.ipynb) | Measure → diagnose → one hypothesis → one change → keep only if validation improves → test once. Tries tuning, recency-weighted history and a second-stage ranker | Test NDCG@10 from 0.049 to 0.091 (+86%), mostly from weighting recent likes |
-| [03 · A self-improving recommender](03_self_improving.ipynb) | Replays May–October 2000 two weeks at a time. Each round it retrains, re-tunes itself across 11 configurations and switches model only if the challenger wins by 5% | NDCG@10 +19% over a static model, +8% over retraining alone |
+| [01 · Build a recommender](01_build_recommender.ipynb) | Implicit feedback, sparsity and the long tail; a time-based split (and why ties in timestamps leak); precision, recall, MAP, MRR and NDCG; popularity, item-kNN and EASE; matrix factorization with implicit ALS (and folding in new users) and with BPR (a pairwise ranking loss); learned movie embeddings | Recall@10: popularity 0.042, item-kNN 0.083, ALS 0.097, EASE 0.108 |
+| [02 · A method for improving it](02_improve.ipynb) | Measure → diagnose → one hypothesis → one change → keep only if validation improves → test once. Error analysis by segment; tuning; recency-weighted history; a two-stage candidate + ranker pipeline with feature importance; a SASRec Transformer. Then cold start (content-based and hybrid) and diversity re-ranking with MMR (diversity, novelty, coverage) | NDCG@10 from 0.053 (EASE) to 0.094 (+ recency) to 0.143 (SASRec) |
+| [03 · A self-improving recommender](03_self_improving.ipynb) | Replays May–October 2000 two weeks at a time: retrain every round, re-tune across 11 configurations, promote a challenger only if it wins by 5%. Then learning from your own traffic: exploration with greedy, ε-greedy and Thompson sampling, and position bias corrected with inverse propensity scoring. Ends with a map of every concept to its notebook section and page part | NDCG@10 +15% over a model that is never retrained; Thompson sampling loses 3× fewer likes than greedy; IPS recovers true like rates to within 0.01 |
 
 Shared helpers (data loading, models, metrics) are in [`recsys_utils.py`](recsys_utils.py).
 
@@ -29,6 +29,6 @@ uv sync
 uv run jupyter lab
 ```
 
-The dataset (6 MB) downloads into `data/` on first run. Each notebook runs in a few minutes on a laptop.
+The dataset (6 MB) downloads into `data/` on first run. Notebooks 01 and 03 run in a few minutes; 02 trains SASRec for about 5 minutes on an Apple GPU (longer on a CPU). Every notebook is saved with its outputs, so you can read the results on GitHub without running anything.
 
 A companion to [nn2llms](https://github.com/vibhuverma17/nn2llms).

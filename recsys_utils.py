@@ -18,7 +18,7 @@ URL = "https://files.grouplens.org/datasets/movielens/ml-1m.zip"
 
 
 def load_movielens():
-    """Download MovieLens-1M once, return (ratings, movies) DataFrames."""
+    """Download MovieLens-1M once, return (ratings, movies). Ratings in the same second are ordered by a random tiebreak."""
     folder = DATA / "ml-1m"
     if not folder.exists():
         DATA.mkdir(exist_ok=True)
@@ -28,12 +28,13 @@ def load_movielens():
                           names=["user_id", "item_id", "rating", "timestamp"])
     movies = pd.read_csv(folder / "movies.dat", sep="::", engine="python",
                          names=["item_id", "title", "genres"], encoding="latin-1")
+    ratings["tiebreak"] = np.random.default_rng(0).permutation(len(ratings))
     return ratings, movies
 
 
 def leave_last_out(pos):
     """Per user, by time: last positive = test, second last = validation, rest = train."""
-    pos = pos.sort_values(["user_id", "timestamp", "item_id"])
+    pos = pos.sort_values(["user_id", "timestamp", "tiebreak"])
     from_end = pos.groupby("user_id").cumcount(ascending=False)
     return pos[from_end >= 2], pos[from_end == 1], pos[from_end == 0]
 
@@ -67,9 +68,9 @@ class Index:
 
 
 def popularity(X):
-    """Every model returns a function: rows of X (users' histories) -> scores for every item."""
+    """Every model returns a function score(Xu, rows): users' history rows and their row numbers -> scores for every item."""
     pop = np.asarray(X.sum(axis=0)).ravel()
-    return lambda Xu: np.tile(pop, (Xu.shape[0], 1))
+    return lambda Xu, rows: np.tile(pop, (Xu.shape[0], 1))
 
 
 def item_knn(X, neighbours=100):
@@ -80,7 +81,7 @@ def item_knn(X, neighbours=100):
     if neighbours < S.shape[0]:
         cut = -np.partition(-S, neighbours - 1, axis=0)[neighbours - 1]
         S[S < cut[None, :]] = 0.0
-    return lambda Xu: np.asarray(Xu @ S)
+    return lambda Xu, rows: np.asarray(Xu @ S)
 
 
 def ease(X, lam=500.0):
@@ -90,7 +91,7 @@ def ease(X, lam=500.0):
     P = np.linalg.inv(G)
     B = -P / np.diag(P)
     B[np.diag_indices_from(B)] = 0.0
-    return lambda Xu: np.asarray(Xu @ B)
+    return lambda Xu, rows: np.asarray(Xu @ B)
 
 
 def recommend(score_fn, X, users, k=10, batch=1000):
@@ -99,7 +100,7 @@ def recommend(score_fn, X, users, k=10, batch=1000):
     for start in range(0, len(users), batch):
         u = users[start:start + batch]
         Xu = X[u]
-        s = score_fn(Xu).astype(np.float64)
+        s = score_fn(Xu, u).astype(np.float64)
         s[Xu.nonzero()] = -np.inf
         top = np.argpartition(-s, k, axis=1)[:, :k]
         order = np.argsort(-np.take_along_axis(s, top, axis=1), axis=1)

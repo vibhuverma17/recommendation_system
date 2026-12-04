@@ -1,5 +1,10 @@
-data/
-.venv/
-.ipynb_checkpoints/
 __pycache__/
+.cache/
 .DS_Store
+.ipynb_checkpoints/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+.venv/
+*.pyc
+data/
