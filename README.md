@@ -1,6 +1,8 @@
 # Recommendation and ranking systems
 
-An end-to-end guide to recommendation and ranking systems from a data-science perspective, in one page: [`index.html`](index.html).
+An end-to-end guide to recommendation and ranking systems from a data-science perspective, in one page.
+
+**Read it:** [vibhuverma17.github.io/recommendation_system](https://vibhuverma17.github.io/recommendation_system/)
 
 - **Part I · Foundations:** the user-item matrix, implicit feedback, time-based splits, popularity and EASE baselines, item-kNN, matrix factorization (SGD and implicit ALS), content-based and hybrid models, cold start.
 - **Part II · Ranking and deep models:** pointwise, pairwise (BPR) and listwise losses, two-tower retrieval with in-batch negatives, the candidate-then-rank funnel, LambdaMART and feature engineering, DeepFM and DCN, SASRec and BERT4Rec, LLMs in recommendation.
